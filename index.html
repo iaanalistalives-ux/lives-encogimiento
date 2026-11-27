@@ -494,6 +494,10 @@ tr:hover td{background:var(--warm-light);}
 tr.no td{background:#FFF7F7;}
 .cel-msg{font-size:12px;color:var(--rose);font-weight:700;}
 .cel-av{font-size:12px;color:var(--taupe);}
+.cel-info{font-size:12px;color:var(--stone);}
+td.cel-nuevo{background:#FEF3C7;box-shadow:inset 0 -2px 0 var(--tan);font-weight:700;}
+tr.no td.cel-nuevo{background:#FEF3C7;}
+html[data-tema="oscuro"] td.cel-nuevo,html[data-tema="oscuro"] tr.no td.cel-nuevo{background:#4A3A12!important;color:#FDE68A!important;}
 
 /* ----- éxito ----- */
 .codigo{font-size:44px;font-weight:700;color:var(--sage);letter-spacing:-1px;line-height:1.05;margin:6px 0 4px;}
@@ -2240,34 +2244,39 @@ function pintarPreview(r, texto){
   if(!r || !r.ok){ PEG = null; c.innerHTML = nota('error', esc(r && r.msg ? r.msg : 'No se pudo leer lo pegado.')); return; }
   PEG = { texto:texto, r:r };
 
-  var n = r.filas.length, t, s, clase;
+  /* REVISAR es una ayuda, no un obstáculo: lo que no está en la base entra como nuevo de Desarrollo.
+     En ámbar va la casilla nueva (o parecida a una que ya existe); en rojo solo lo que falta. */
+  var n = r.filas.length, t, s, clase, nv = r.conNuevos || 0;
   if(!r.entran){ clase = 'error'; t = 'Ninguna fila se puede registrar.'; }
   else if(r.noEntran){ clase = 'aviso'; t = r.entran + ' de ' + plural(n, 'fila se puede registrar.', 'filas se pueden registrar.'); }
-  else { clase = 'bien'; t = (n === 1 ? 'La fila está completa.' : 'Las ' + n + ' filas están completas.'); }
-  s = (r.noEntran ? plural(r.noEntran, 'fila no entra', 'filas no entran') + ': en rojo dice por qué. ' : '')
-    + 'Cada fila que entra queda como tela por revisar (código TEL nuevo), para que la modelista decida. '
-    + (r.conTitulos ? 'Las columnas se leyeron por sus títulos.' : 'Las columnas se leyeron en el orden del Excel.');
+  else { clase = nv ? 'aviso' : 'bien'; t = (n === 1 ? 'La fila se puede registrar.' : 'Las ' + n + ' filas se pueden registrar.'); }
+  s = (nv ? (nv === 1 ? '1 trae' : nv + ' traen') + ' datos nuevos, marcados en ámbar: confirma que estén bien escritos. ' : '')
+    + (r.noEntran ? (r.noEntran === 1 ? 'A 1 fila le falta' : 'A ' + r.noEntran + ' filas les falta') + ' un dato: en rojo dice cuál.' : '');
   var h = nota(clase, '<b>' + esc(t) + '</b> ' + s);
 
   h += '<div class="panel"><span class="tira"></span><div class="pt">Revisa antes de registrar</div>'
-     + '<div class="ph">Una fila por tela, como la verá la modelista. En rojo lo que no entra; '
-     + 'en ámbar lo que conviene mirar antes.</div>'
      + '<div class="tabla"><table><thead><tr><th>#</th><th>Llegó (entrega tela)</th><th>Cliente</th><th>Grupo</th>'
      + '<th>Estilo</th><th>Código tela</th><th>Partida</th><th>Color</th><th>Modelista</th>'
      + '<th>Servicio</th></tr></thead><tbody>';
+  function celda(f, campo, txt, negrita){
+    var m = f.celdas && f.celdas[campo];
+    return '<td' + (m ? ' class="cel-nuevo" title="' + (m === 'parecido' ? 'Se parece a uno que ya existe' : 'Dato nuevo') + '"' : '') + '>'
+      + (negrita ? '<b>' + esc(txt) + '</b>' : esc(txt)) + '</td>';
+  }
   for(var i=0;i<n;i++){
-    var f = r.filas[i];
+    var f = r.filas[i], lin = [], k;
     h += '<tr' + (f.entra ? '' : ' class="no"') + '><td>' + f.n + '</td><td>' + esc(f.entrega) + '</td>'
-       + '<td>' + esc(f.cliente) + '</td><td>' + esc(f.grupo) + '</td><td><b>' + esc(f.estilo) + '</b></td>'
-       + '<td>' + esc(f.codigo) + '</td><td>' + esc(f.partida) + '</td><td>' + esc(f.color) + '</td>'
-       + '<td>' + esc(f.modelista) + '</td><td>' + esc(f.servicio) + '</td></tr>';
-    if(f.errores.length || f.avisos.length || f.obs){
-      h += '<tr' + (f.entra ? '' : ' class="no"') + '><td></td><td colspan="9">'
-         + (f.errores.length ? '<div class="cel-msg">No entra: ' + esc(f.errores.join(' · ')) + '</div>' : '')
-         + (f.avisos.length ? '<div class="cel-av">Ojo: ' + esc(f.avisos.join(' · ')) + '</div>' : '')
-         + (f.obs ? '<div style="color:var(--stone)">Observaciones: ' + esc(f.obs) + '</div>' : '')
-         + '</td></tr>';
-    }
+       + celda(f, 'cliente', f.cliente) + celda(f, 'grupo', f.grupo) + celda(f, 'estilo', f.estilo, true)
+       + celda(f, 'codigo', f.codigo) + celda(f, 'partida', f.partida) + celda(f, 'color', f.color)
+       + celda(f, 'modelista', f.modelista) + celda(f, 'servicio', f.servicio) + '</tr>';
+    if(f.errores.length) lin.push('<div class="cel-msg">' + esc(f.errores.join(' ')) + '</div>');
+    if(f.msgNuevo !== undefined){
+      if(f.msgNuevo) lin.push('<div class="cel-av">' + esc(f.msgNuevo) + '</div>');
+      for(k=0;k<(f.msgParecidos || []).length;k++) lin.push('<div class="cel-av">' + esc(f.msgParecidos[k]) + '</div>');
+      for(k=0;k<(f.info || []).length;k++) lin.push('<div class="cel-info">' + esc(f.info[k]) + '</div>');
+    } else if(f.avisos.length){ lin.push('<div class="cel-av">' + esc(f.avisos.join(' · ')) + '</div>'); }
+    if(f.obs) lin.push('<div class="cel-info">Observaciones: ' + esc(f.obs) + '</div>');
+    if(lin.length) h += '<tr' + (f.entra ? '' : ' class="no"') + '><td></td><td colspan="9">' + lin.join('') + '</td></tr>';
   }
   h += '</tbody></table></div></div>';
 
