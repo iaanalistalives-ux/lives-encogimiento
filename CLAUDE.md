@@ -43,3 +43,6 @@ Armando Berrocal y José Palacios (completo), las modelistas, Robert Gutierrez (
 `encog_accesos` + `encog_rol` + `encog_puede_accion` son la pieza que reemplazan con su seguridad. En SQL Server se exige usuario para abrir y leer.
 
 Migración separada del WIP de Muestras (decisión de Christian, 30/11/2026): Encogimiento y el WIP van por separado al migrar, cada uno con su propio paquete para Sistemas; el WIP existe desde mucho antes. No se juntan ni se pone al WIP como origen de los datos de Encogimiento. Revisado ese día: en el portal de Sistemas, Desarrollo no tiene ninguna pantalla propia de Sistemas donde se vean estilos y grupos antes que Producción; por confirmar con José Palacios o Sistemas si existe en el sistema interno.
+
+## Botones por persona (desde el 02/12/2026)
+Bloque `lives-botones` (id `lsBotJs`) en `index.html`; cada pantalla declara sus botones en `window.LS_BOT`. Códigos `ECG-` en `registra_herramientas` (modo `boton`); quién los tiene, en `bot_permisos`; puerta `bot_api`. Se manejan en el Administrador de usuarios. Mientras `libre_hoy` sea verdadero solo anotan el uso, no bloquean. Es candado de pantalla: lo que guarda conserva además su permiso. Si se cambia el texto, id u `onclick` de un botón, revisar su selector.
