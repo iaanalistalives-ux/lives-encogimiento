@@ -332,6 +332,8 @@ font-family:inherit;text-align:left;color:#1F2D2A;}
 .semchip.on b,.semchip.on small{color:#fff;}
 .chk-en{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;cursor:pointer;}
 .chk-en input{width:18px;height:18px;}
+/* 03dic: la casilla solo sirve al Excel; en celular no hay Excel */
+@media (max-width:700px){#bqRevLbl{display:none;}}
 .rep th{background:var(--petrol);color:#fff;border-bottom:none;position:sticky;top:0;}
 .rep td{white-space:nowrap;}
 .rep td.obs{white-space:normal;min-width:180px;}
@@ -1327,6 +1329,7 @@ html.lsPoOn body>*:not(#lsPo){visibility:hidden!important}
       <label for="bqEstado" style="font-weight:700;color:var(--stone);font-size:13px">Status</label>
       <select id="bqEstado" onchange="pintarBQ()"></select>
       <label class="chk-en" style="margin:0 0 0 6px"><input type="checkbox" id="bqVigentes" checked onchange="pintarEstadosBQ();pintarBQ()"> Incluir los que están en proceso</label>
+      <label class="chk-en" id="bqRevLbl" style="margin:0 0 0 6px"><input type="checkbox" id="bqRevisar" checked> Incluir las telas por revisar</label>
       <span class="spacer"></span>
       <button class="btn primary" id="bqExcel" type="button" onclick="excelBaseDatos(this)" disabled>Descargar Excel</button>
     </div>
@@ -3568,6 +3571,9 @@ function abrirBuscar(soloVer){
   mostrar('pBuscar'); atras(true);
   titulo('BÚSQUEDA DE ENCOGIMIENTOS', SOLO_VER ? 'Búsqueda de todo · solo para ver' : 'Búsqueda de todo · descarga de la base de datos');
   el('bqExcel').hidden = SOLO_VER;
+  verCasillaRev();
+  el('bqRevisar').checked = true;
+  TREV = null;
   el('bqTexto').value = '';
   el('bqEstado').innerHTML = '';
   el('bqVigentes').checked = true;
@@ -3578,9 +3584,12 @@ function abrirBuscar(soloVer){
   pintarChipsBajas();
   cargarReporte();
   cargarBajas();
+  if(!SOLO_VER) cargarTelasRev(function(){}, function(){});
   cargarBuscar(true);
 }
-function excelListo(){ el('bqExcel').disabled = !(BQ.listos && BQ.listos.rep && BQ.listos.baj); }
+// la casilla del Excel sale solo si la persona tiene el botón a la vista
+function verCasillaRev(){ el('bqRevLbl').hidden = SOLO_VER || getComputedStyle(el('bqExcel')).display === 'none'; }
+function excelListo(){ verCasillaRev(); el('bqExcel').disabled = !(BQ.listos && BQ.listos.rep && BQ.listos.baj); }
 
 /* ================== REPORTE POR SEMANA ==================
    Lo que pidió Armando: elegir una o varias semanas (lunes a domingo) y ver
@@ -3914,16 +3923,49 @@ function hojaXLSX(X, titulo, sub, cols, filas, fondo){
   ws['!autofilter'] = { ref:X.utils.encode_range({ s:{ r:fila0, c:0 }, e:{ r:fila0 + Math.max(filas.length, 0), c:ult } }) };
   return ws;
 }
+/* Telas por revisar en el Excel (03dic, pedido de José): con la casilla marcada van
+   al final de la hoja Encogimientos, de la que llegó antes a la última, en las mismas
+   columnas. La que volvió por un reproceso ya sale como su encogimiento: no se repite. */
+var TREV = null;              // null: todavía no se leen
+function cargarTelasRev(ok, mal){
+  srv('getTelas', undefined, function(r){
+    if(!r || !r.ok){ mal(); return; }
+    TREV = (r.filas || []).filter(function(f){ return f.estadoCod === 'TEL_PORREVISAR'; });
+    ok();
+  }, mal);
+}
+function filasTelasRev(){
+  var ya = {};
+  for(var i=0;i<REP.filas.length;i++) ya[REP.filas[i].id] = true;
+  return filtrarTexto(TREV.filter(function(f){ return !(f.enc && ya[f.enc]); }), val('bqTexto'))
+    .sort(function(a, b){ return (a.llegadaMs - b.llegadaMs) || (numId(a.id) - numId(b.id)); })
+    .map(function(f){
+      return { id:f.id, telaRev:true, fecha:String(f.llegada || '').slice(0, 10), status:f.estado, servicio:f.servicio, cliente:f.cliente,
+        grupo:f.grupo, estilo:f.estilo, codigo:f.codigo, partida:f.partida, color:f.color, modelista:f.modelista, obs:f.obs, entrega:f.llegada };
+    });
+}
 function excelBaseDatos(btn){
+  var conTelas = el('bqRevisar').checked && (el('bqEstado').value || 'TODOS') === 'TODOS';
+  if(conTelas && !TREV){
+    btn.disabled = true; btn.textContent = 'Preparando…';
+    cargarTelasRev(function(){ excelBaseDatos(btn); }, function(){
+      btn.disabled = false; btn.textContent = 'Descargar Excel';
+      el('bqLista').insertAdjacentHTML('afterbegin', nota('error', 'No se pudieron leer las telas por revisar, por eso no se descargó el Excel. Vuelve a intentar, o desmarca «Incluir las telas por revisar» para descargarlo sin ellas.'));
+    });
+    return;
+  }
   var filas = filtroBQ(REP.filas).sort(function(a, b){ return numId(a.id) - numId(b.id); });
+  var telas = conTelas ? filasTelasRev() : [];
   btn.disabled = true; btn.textContent = 'Preparando…';
   cargarXLSX(function(){
     try{
       var X = window.XLSX, n = new Date(), wb = X.utils.book_new();
       var cuando = 'Descargado el ' + hoyDMA() + ' ' + dos(n.getHours()) + ':' + dos(n.getMinutes()) + ' · LIVES, Planta Barranco';
       X.utils.book_append_sheet(wb, hojaXLSX(X, 'BASE DE ENCOGIMIENTOS · ' + filtroBQTexto().toUpperCase(),
-        plural(filas.length, 'encogimiento', 'encogimientos') + ' · en crema, lo que sigue en proceso · ' + cuando, REP_COLS, filas,
-        function(f){ return EN_PROCESO.indexOf(f.status) >= 0 ? 'FFFBF2' : null; }), 'Encogimientos');
+        plural(filas.length, 'encogimiento', 'encogimientos')
+          + (telas.length ? ' y ' + plural(telas.length, 'tela', 'telas') + ' por revisar' : '') + ' · en crema, lo que sigue en proceso'
+          + (telas.length ? '; en celeste, las telas por revisar' : '') + ' · ' + cuando, REP_COLS, filas.concat(telas),
+        function(f){ return f.telaRev ? 'DDE8EE' : EN_PROCESO.indexOf(f.status) >= 0 ? 'FFFBF2' : null; }), 'Encogimientos');
       var bajas = filtrarTexto(BAJ.filas.filter(function(f){ return f.estado === 'DADO DE BAJA'; }), val('bqTexto'));
       var resid = filtrarTexto(BAJ.filas.filter(function(f){ return f.estado === 'RESIDUAL'; }), val('bqTexto'));
       X.utils.book_append_sheet(wb, hojaXLSX(X, 'DADOS DE BAJA', plural(bajas.length, 'registro', 'registros') + ' · ' + cuando, BAJ_COLS, bajas), 'Dados de baja');

@@ -49,3 +49,6 @@ Bloque `lives-botones` (id `lsBotJs`) en `index.html`; cada pantalla declara sus
 
 ## Menú con el formato del portal (desde el 03/12/2026)
 Las tarjetas del menú copian el formato de las opciones del portal de Sistemas (color por posición, ícono, «Abrir» y círculo): bloque de solo aspecto `lsMenuCss` en `index.html` (reemplaza la franja amarilla del menú) y las piezas `lsmIco` y `lsmPie` dentro de cada tarjeta. No cambia textos, `onclick`, ids ni clases (los botones por persona siguen igual). Una tarjeta nueva lleva las dos piezas.
+
+## Telas por revisar en el Excel de Búsqueda (desde el 03/12/2026, pedido de José Palacios)
+Casilla «Incluir las telas por revisar» (`bqRevisar`, marcada por defecto): agrega al final de la hoja Encogimientos, en celeste, las telas `TEL_PORREVISAR` (acción `getTelas`). Respeta el buscador; con un status distinto de Todos no van. La que volvió por reproceso no se repite. Si no se pueden leer, no descarga y avisa. Solo afecta al Excel: no cambia tarjetas ni contadores. No sale en celular ni a quien no tiene el botón de Excel.
