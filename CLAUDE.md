@@ -46,3 +46,6 @@ Migración separada del WIP de Muestras (decisión de Christian, 30/11/2026): En
 
 ## Botones por persona (desde el 02/12/2026)
 Bloque `lives-botones` (id `lsBotJs`) en `index.html`; cada pantalla declara sus botones en `window.LS_BOT`. Códigos `ECG-` en `registra_herramientas` (modo `boton`); quién los tiene, en `bot_permisos`; puerta `bot_api`. Se manejan en el Administrador de usuarios. Mientras `libre_hoy` sea verdadero solo anotan el uso, no bloquean. Es candado de pantalla: lo que guarda conserva además su permiso. Si se cambia el texto, id u `onclick` de un botón, revisar su selector.
+
+## Menú con el formato del portal (desde el 03/12/2026)
+Las tarjetas del menú copian el formato de las opciones del portal de Sistemas (color por posición, ícono, «Abrir» y círculo): bloque de solo aspecto `lsMenuCss` en `index.html` (reemplaza la franja amarilla del menú) y las piezas `lsmIco` y `lsmPie` dentro de cada tarjeta. No cambia textos, `onclick`, ids ni clases (los botones por persona siguen igual). Una tarjeta nueva lleva las dos piezas.
